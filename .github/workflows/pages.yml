@@ -1,0 +1,49 @@
+name: Kia Retona Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/pages.yml]
+
+permissions: {}
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download and verify public edition
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern Kia-Retona-site.zip --pattern Kia-Retona-offline.html --pattern Kia-Retona-RU.pdf
+          sha256sum --check --strict <<'SUMS'
+          99c77d7d68752706ab50053fe28454fcf9b61a4e5aa8db879a039ee847bdee46  Kia-Retona-site.zip
+          b2e8cb80b39d3bd84e8f656620bfcac83f8c9988a213d2f09efc3deae96cf0e1  Kia-Retona-offline.html
+          cfa7626bf69f08dcf4b14a5b34d8be39635218913bf9af39a328d48a2c3dc3bc  Kia-Retona-RU.pdf
+          SUMS
+          unzip -q Kia-Retona-site.zip -d public
+          cp Kia-Retona-offline.html Kia-Retona-RU.pdf public/
+          test -s public/index.html
+          test -s public/assets/scans/wire-8.png
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.release.outputs.page_url }}
+    steps:
+      - id: release
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
